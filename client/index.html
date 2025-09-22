@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPA PM試験 AI一次採点システム</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- ナビゲーションバー -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h1>IPA PM試験 AI一次採点システム</h1>
+                <span class="version">MVP v1.0.0</span>
+            </div>
+            <div class="nav-menu">
+                <button class="nav-btn active" data-page="problems">📝 問題管理</button>
+                <button class="nav-btn" data-page="grading">✏️ 採点</button>
+                <button class="nav-btn" data-page="history">📊 履歴</button>
+                <button class="nav-btn" data-page="settings">⚙️ 設定</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ローディング表示 -->
+    <div id="loading" class="loading-overlay">
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>処理中...</p>
+        </div>
+    </div>
+
+    <!-- ステータスバー -->
+    <div class="status-bar">
+        <div class="status-left">
+            <span id="database-status" class="status-item">
+                <span class="status-icon">💾</span>
+                <span class="status-text">DB: 初期化中...</span>
+            </span>
+            <span id="server-status" class="status-item">
+                <span class="status-icon">🌐</span>
+                <span class="status-text">サーバー: 確認中...</span>
+            </span>
+        </div>
+        <div class="status-right">
+            <span id="rater-info" class="status-item">
+                <span class="status-icon">👤</span>
+                <span class="status-text">採点者: 未設定</span>
+            </span>
+        </div>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="main-content">
+        <!-- 問題管理ページ -->
+        <div id="problems-page" class="page active">
+            <div class="page-header">
+                <h2>問題管理</h2>
+                <div class="header-actions">
+                    <button id="add-problem-btn" class="btn btn-primary">
+                        ➕ 新しい問題を追加
+                    </button>
+                    <button id="import-problems-btn" class="btn btn-secondary">
+                        📥 問題をインポート
+                    </button>
+                </div>
+            </div>
+
+            <!-- 問題フィルター -->
+            <div class="filters">
+                <div class="filter-group">
+                    <label for="filter-year">年度:</label>
+                    <select id="filter-year">
+                        <option value="">すべて</option>
+                        <option value="令和6年度">令和6年度</option>
+                        <option value="令和5年度">令和5年度</option>
+                        <option value="令和4年度">令和4年度</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="filter-group">問題群:</label>
+                    <select id="filter-group">
+                        <option value="">すべて</option>
+                        <option value="午後I 問1">午後I 問1</option>
+                        <option value="午後I 問2">午後I 問2</option>
+                        <option value="午後I 問3">午後I 問3</option>
+                        <option value="午後II 問1">午後II 問1</option>
+                        <option value="午後II 問2">午後II 問2</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="filter-number">設問:</label>
+                    <select id="filter-number">
+                        <option value="">すべて</option>
+                        <option value="設問1">設問1</option>
+                        <option value="設問2">設問2</option>
+                        <option value="設問3">設問3</option>
+                        <option value="設問4">設問4</option>
+                    </select>
+                </div>
+                <button id="clear-filters-btn" class="btn btn-outline">🗑️ フィルターをクリア</button>
+            </div>
+
+            <!-- 問題リスト -->
+            <div class="problems-container">
+                <div id="problems-list" class="problems-list">
+                    <!-- 問題カードがここに動的に追加される -->
+                </div>
+                <div id="no-problems" class="empty-state" style="display: none;">
+                    <div class="empty-icon">📝</div>
+                    <h3>問題が見つかりません</h3>
+                    <p>新しい問題を追加するか、フィルターを調整してください。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 採点ページ -->
+        <div id="grading-page" class="page">
+            <div class="page-header">
+                <h2>採点</h2>
+                <div class="header-actions">
+                    <select id="grading-problem-select" class="problem-selector">
+                        <option value="">問題を選択してください</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="grading-content" class="grading-content">
+                <div id="no-problem-selected" class="empty-state">
+                    <div class="empty-icon">✏️</div>
+                    <h3>問題を選択してください</h3>
+                    <p>上記のセレクトボックスから採点したい問題を選択してください。</p>
+                </div>
+
+                <div id="grading-form" class="grading-form" style="display: none;">
+                    <!-- 問題情報表示エリア -->
+                    <div class="problem-info">
+                        <h3>問題情報</h3>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <label>年度・問題群・設問:</label>
+                                <span id="problem-title"></span>
+                            </div>
+                            <div class="info-item">
+                                <label>文字数制限:</label>
+                                <span id="char-limit"></span>
+                            </div>
+                        </div>
+
+                        <!-- 問題文表示 -->
+                        <div class="problem-details">
+                            <div class="collapsible-section">
+                                <button class="section-header" data-target="context-content">
+                                    📖 問題文
+                                    <span class="expand-icon">▼</span>
+                                </button>
+                                <div id="context-content" class="section-content">
+                                    <div class="content-text"></div>
+                                </div>
+                            </div>
+
+                            <div class="collapsible-section">
+                                <button class="section-header" data-target="prompt-content">
+                                    ❓ 設問
+                                    <span class="expand-icon">▼</span>
+                                </button>
+                                <div id="prompt-content" class="section-content expanded">
+                                    <div class="content-text"></div>
+                                </div>
+                            </div>
+
+                            <div class="collapsible-section">
+                                <button class="section-header" data-target="model-answer-content">
+                                    ✅ 模範解答
+                                    <span class="expand-icon">▼</span>
+                                </button>
+                                <div id="model-answer-content" class="section-content">
+                                    <div class="content-text"></div>
+                                </div>
+                            </div>
+
+                            <div class="collapsible-section">
+                                <button class="section-header" data-target="intent-content">
+                                    🎯 出題趣旨
+                                    <span class="expand-icon">▼</span>
+                                </button>
+                                <div id="intent-content" class="section-content">
+                                    <div class="content-text"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 解答入力・採点エリア -->
+                    <div class="answer-grading">
+                        <h3>解答入力・採点</h3>
+
+                        <!-- 受験者解答入力 -->
+                        <div class="answer-input">
+                            <label for="student-answer">受験者解答:</label>
+                            <textarea
+                                id="student-answer"
+                                placeholder="受験者の解答を入力してください..."
+                                rows="8"
+                            ></textarea>
+                            <div class="input-info">
+                                <span id="char-count">0文字</span>
+                                <span id="char-limit-warning" class="warning" style="display: none;"></span>
+                            </div>
+                        </div>
+
+                        <!-- 採点者情報 -->
+                        <div class="rater-info-input">
+                            <label for="rater-id">採点者ID (オプション):</label>
+                            <input type="text" id="rater-id" placeholder="例: rater001">
+                        </div>
+
+                        <!-- 採点実行ボタン -->
+                        <div class="grading-actions">
+                            <button id="grade-answer-btn" class="btn btn-primary btn-large" disabled>
+                                🤖 AI採点を実行
+                            </button>
+                            <button id="clear-answer-btn" class="btn btn-outline">
+                                🗑️ 解答をクリア
+                            </button>
+                        </div>
+
+                        <!-- ルールベース評価結果 -->
+                        <div id="rule-evaluation" class="evaluation-result" style="display: none;">
+                            <h4>📋 事前評価結果</h4>
+                            <div id="rule-details" class="rule-details"></div>
+                        </div>
+
+                        <!-- AI採点結果 -->
+                        <div id="ai-evaluation" class="evaluation-result" style="display: none;">
+                            <h4>🤖 AI採点結果</h4>
+                            <div class="ai-result">
+                                <div class="score-display">
+                                    <label>評価:</label>
+                                    <span id="ai-score" class="score"></span>
+                                </div>
+                                <div class="reason-display">
+                                    <label>理由:</label>
+                                    <div id="ai-reason" class="reason-text"></div>
+                                </div>
+                                <div class="feedback-display">
+                                    <div class="feedback-section">
+                                        <label>良い点:</label>
+                                        <ul id="positive-points" class="feedback-list positive"></ul>
+                                    </div>
+                                    <div class="feedback-section">
+                                        <label>改善点:</label>
+                                        <ul id="negative-points" class="feedback-list negative"></ul>
+                                    </div>
+                                </div>
+                                <div class="metadata-display">
+                                    <span class="metadata-item">応答時間: <span id="response-time"></span>ms</span>
+                                    <span class="metadata-item">トークン使用量: <span id="token-usage"></span></span>
+                                    <span class="metadata-item" id="validation-status"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 最終評価 -->
+                        <div id="final-evaluation" class="evaluation-result" style="display: none;">
+                            <h4>✅ 最終評価</h4>
+                            <div class="final-eval-form">
+                                <div class="score-selection">
+                                    <label>最終評価:</label>
+                                    <div class="score-buttons">
+                                        <button class="score-btn" data-score="〇">〇</button>
+                                        <button class="score-btn" data-score="△">△</button>
+                                        <button class="score-btn" data-score="✕">✕</button>
+                                    </div>
+                                </div>
+                                <div class="comment-input">
+                                    <label for="final-comment">コメント・理由 (AI評価を変更する場合は必須):</label>
+                                    <textarea
+                                        id="final-comment"
+                                        placeholder="最終評価の理由やコメントを入力してください..."
+                                        rows="3"
+                                    ></textarea>
+                                </div>
+                                <div class="final-actions">
+                                    <button id="save-evaluation-btn" class="btn btn-primary">
+                                        💾 評価を保存
+                                    </button>
+                                    <button id="reset-evaluation-btn" class="btn btn-outline">
+                                        🔄 リセット
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 履歴ページ -->
+        <div id="history-page" class="page">
+            <div class="page-header">
+                <h2>採点履歴</h2>
+                <div class="header-actions">
+                    <button id="export-csv-btn" class="btn btn-secondary">📊 CSV出力</button>
+                    <button id="export-json-btn" class="btn btn-secondary">📋 JSON出力</button>
+                    <button id="clear-history-btn" class="btn btn-danger">🗑️ 履歴削除</button>
+                </div>
+            </div>
+
+            <!-- 履歴統計 -->
+            <div id="history-stats" class="stats-grid">
+                <!-- 統計カードがここに動的に追加される -->
+            </div>
+
+            <!-- 履歴フィルター -->
+            <div class="filters">
+                <div class="filter-group">
+                    <label for="history-filter-score">AI評価:</label>
+                    <select id="history-filter-score">
+                        <option value="">すべて</option>
+                        <option value="〇">〇</option>
+                        <option value="△">△</option>
+                        <option value="✕">✕</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="history-filter-final">最終評価:</label>
+                    <select id="history-filter-final">
+                        <option value="">すべて</option>
+                        <option value="〇">〇</option>
+                        <option value="△">△</option>
+                        <option value="✕">✕</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="history-filter-rule">ルール適用:</label>
+                    <select id="history-filter-rule">
+                        <option value="">すべて</option>
+                        <option value="true">あり</option>
+                        <option value="false">なし</option>
+                    </select>
+                </div>
+                <button id="clear-history-filters-btn" class="btn btn-outline">🗑️ フィルターをクリア</button>
+            </div>
+
+            <!-- 履歴リスト -->
+            <div id="history-list" class="history-list">
+                <!-- 履歴アイテムがここに動的に追加される -->
+            </div>
+        </div>
+
+        <!-- 設定ページ -->
+        <div id="settings-page" class="page">
+            <div class="page-header">
+                <h2>設定</h2>
+            </div>
+
+            <div class="settings-content">
+                <div class="settings-section">
+                    <h3>サーバー情報</h3>
+                    <div id="server-info" class="info-display">
+                        <!-- サーバー情報がここに表示される -->
+                    </div>
+                </div>
+
+                <div class="settings-section">
+                    <h3>データ管理</h3>
+                    <div class="settings-actions">
+                        <button id="backup-data-btn" class="btn btn-secondary">💾 データバックアップ</button>
+                        <button id="restore-data-btn" class="btn btn-secondary">📥 データ復元</button>
+                        <button id="clear-all-data-btn" class="btn btn-danger">⚠️ 全データ削除</button>
+                    </div>
+                </div>
+
+                <div class="settings-section">
+                    <h3>システム情報</h3>
+                    <div class="system-info">
+                        <div class="info-item">
+                            <label>バージョン:</label>
+                            <span>MVP v1.0.0</span>
+                        </div>
+                        <div class="info-item">
+                            <label>ブラウザ:</label>
+                            <span id="browser-info"></span>
+                        </div>
+                        <div class="info-item">
+                            <label>IndexedDB サポート:</label>
+                            <span id="indexeddb-support"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 問題追加/編集モーダル -->
+    <div id="problem-modal" class="modal">
+        <div class="modal-content large">
+            <div class="modal-header">
+                <h3 id="modal-title">新しい問題を追加</h3>
+                <button class="modal-close" id="close-modal">&times;</button>
+            </div>
+            <form id="problem-form" class="modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="form-year">年度 *</label>
+                        <input type="text" id="form-year" required placeholder="例: 令和5年度">
+                    </div>
+                    <div class="form-group">
+                        <label for="form-group">問題群 *</label>
+                        <input type="text" id="form-group" required placeholder="例: 午後I 問2">
+                    </div>
+                    <div class="form-group">
+                        <label for="form-number">設問 *</label>
+                        <input type="text" id="form-number" required placeholder="例: 設問1">
+                    </div>
+                    <div class="form-group">
+                        <label for="form-char-limit">文字数制限</label>
+                        <input type="number" id="form-char-limit" placeholder="40" min="1">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="form-context">問題文 *</label>
+                    <textarea id="form-context" required rows="6" placeholder="問題の背景・状況を入力してください..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="form-prompt">設問 *</label>
+                    <textarea id="form-prompt" required rows="4" placeholder="具体的な設問を入力してください..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="form-model-answer">模範解答 *</label>
+                    <textarea id="form-model-answer" required rows="4" placeholder="模範解答を入力してください..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="form-intent">出題趣旨 *</label>
+                    <textarea id="form-intent" required rows="4" placeholder="出題の意図・評価ポイントを入力してください..."></textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">💾 保存</button>
+                    <button type="button" class="btn btn-outline" id="cancel-modal">キャンセル</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 通知システム -->
+    <div id="notifications" class="notifications">
+        <!-- 通知がここに動的に追加される -->
+    </div>
+
+    <!-- スクリプト -->
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
