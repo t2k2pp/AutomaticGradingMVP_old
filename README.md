@@ -19,7 +19,6 @@
 ### 2. 採点機能
 - **ルールベース前処理**
   - 文字数超過チェック（200%以上で△判定）
-  - コピペ率チェック（60%以上で✕判定）
 - **AI採点**
   - GPT-4oによる評価とフィードバック
   - JSON形式での構造化された応答
@@ -157,7 +156,7 @@ auto_test_check_MVP_Claude/
 
 ### ルールベース評価設定
 - `client/js/services/ruleBasedEvaluation.js`で評価ルールを編集可能
-- 文字数超過やコピペ率の閾値を調整
+- 文字数超過の閾値を調整
 
 ### データベース設定
 - `client/js/services/database.js`でIndexedDBスキーマを管理
